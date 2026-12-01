@@ -7,6 +7,7 @@ This project is a renamed derivative of [Elrol/Run4LessPlugin](https://github.co
 ## Features
 
 - `!bones afk {amount}` and `!bones tick {amount}` price estimates in friends chat
+- `!offer afk` and `!offer tick` for quick msg to clients
 - `@runner` screen flash for ranked runners
 - Right-click **Set as Client** and **Remove as Client**
 - Optional friends-chat overlay above the chat box
