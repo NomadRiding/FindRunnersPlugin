@@ -33,9 +33,39 @@ public class BoneCalcPanel extends JPanel {
 	private final JTextField tickPrice = new JTextField();
 	private final JTextField insurance = new JTextField();
 	private final JComboBox<RunType> runType = new JComboBox<>(new RunType[] { RunType.afk, RunType.tick });
-	private final JComboBox<BoneChoice> boneChoice = new JComboBox<>(BoneChoice.values());
-	private final JLabel requestedLabel = new JLabel("Requested bone");
-	private final JTextField requestedBone = new JTextField();
+	private static final int VISIBLE_BONES = 6;
+
+	// Add a line for each bone. The name is what shows in the menu.
+	// Use that bone's ItemID constant so the price comes from the Grand Exchange.
+	private static final BoneChoice[] BONES = {
+			new BoneChoice("Dragon bones", ItemID.DRAGON_BONES),
+			new BoneChoice("Superior dragon bones", ItemID.DRAGON_BONES_SUPERIOR),
+			new BoneChoice("Ourg bones", ItemID.ZOGRE_ANCESTRAL_BONES_OURG),
+			new BoneChoice("Dagannoth bones", ItemID.DAGANNOTH_KING_BONES),
+			new BoneChoice("Hydra bones", ItemID.HYDRA_BONES),
+			new BoneChoice("Frost Dragon Bones", ItemID.FROST_DRAGON_BONES),
+			new BoneChoice("Raurg bones", ItemID.ZOGRE_ANCESTRAL_BONES_RAURG),
+			new BoneChoice("Lava Dragon Bones", ItemID.LAVA_DRAGON_BONES),
+			new BoneChoice("Fayrg bones", ItemID.ZOGRE_ANCESTRAL_BONES_FAYG),
+			new BoneChoice("Drake bones", ItemID.DRAKE_BONES),
+			new BoneChoice("Wyvern bones", ItemID.WYVERN_BONES),
+			new BoneChoice("Wyrm bones", ItemID.WYRM_BONES),
+			new BoneChoice("Strykewyrm bones", ItemID.STRYKEWYRM_BONES),
+			new BoneChoice("Wyrmling bones", ItemID.BABYWYRM_BONES),
+			new BoneChoice("Babydragon bones", ItemID.BABYDRAGON_BONES),
+			new BoneChoice("Shaikahan bones", ItemID.TBWT_BEAST_BONES),
+			new BoneChoice("Zogre bones", ItemID.ZOGRE_BONES),
+			new BoneChoice("Big bones", ItemID.BIG_BONES),
+			new BoneChoice("Jogre bones", ItemID.TBWT_JOGRE_BONES),
+			new BoneChoice("Bat bones", ItemID.BAT_BONES),
+			new BoneChoice("Monkey bones", ItemID.MM_NORMAL_MONKEY_BONES),
+			new BoneChoice("Bones", ItemID.BONES),
+			new BoneChoice("Burnt bones", ItemID.BONES_BURNT),
+			new BoneChoice("Wolf bones", ItemID.WOLF_BONES)
+	};
+
+	private final JComboBox<BoneChoice> boneChoice = new JComboBox<>();
+	private BoneChoice chosenBone = BONES[0];
 	private final JTextField pricePerBone = new JTextField("-");
 	private final JTextField boneQty = new JTextField("0");
 	private final JTextField pricePerRun = new JTextField("0");
@@ -54,7 +84,6 @@ public class BoneCalcPanel extends JPanel {
 		inventoryRuns.setEditable(false);
 		bonesValue.setEditable(false);
 		bonesValue.setToolTipText("Price per bone: -");
-		requestedBone.setToolTipText("Type the full item name, such as Lava dragon bones");
 		insurance.setToolTipText("Example: 20m");
 		afkPrice.setToolTipText("Price per inventory for an AFK run. Example: 25k");
 		tickPrice.setToolTipText("Price per inventory for a tick run. Example: 15k");
@@ -105,25 +134,7 @@ public class BoneCalcPanel extends JPanel {
 			}
 		});
 		runType.addActionListener(e -> refreshTotals());
-		requestedBone.addActionListener(e -> lookupGe());
-
-		boneChoice.addActionListener(e -> {
-			boolean other = boneChoice.getSelectedItem() == BoneChoice.OTHER;
-			requestedLabel.setVisible(other);
-			requestedBone.setVisible(other);
-			if (other) {
-				gePricePerBone = 0;
-				setPricePerBoneText("-");
-				refreshTotals();
-			} else {
-				lookupGe();
-			}
-			revalidate();
-			repaint();
-			if (other) {
-				SwingUtilities.invokeLater(requestedBone::requestFocusInWindow);
-			}
-		});
+		installBoneMenu();
 
 		JPanel calcPanel = new JPanel(new GridBagLayout());
 		GridBagConstraints c = new GridBagConstraints();
@@ -140,9 +151,6 @@ public class BoneCalcPanel extends JPanel {
 
 		addRow(calcPanel, c, "Run type", runType);
 		addRow(calcPanel, c, "Bone", boneChoice);
-		addRow(calcPanel, c, requestedLabel, requestedBone);
-		requestedLabel.setVisible(false);
-		requestedBone.setVisible(false);
 		addRow(calcPanel, c, "Bone qty", boneQty);
 		// addRow(calcPanel, c, "Price per bone", pricePerBone);
 		addRow(calcPanel, c, "Total Run Cost", pricePerRun);
@@ -216,30 +224,43 @@ public class BoneCalcPanel extends JPanel {
 		lookupGe();
 	}
 
-	private void lookupGe() {
-		BoneChoice choice = (BoneChoice) boneChoice.getSelectedItem();
-		if (choice == null) {
-			return;
+	private void installBoneMenu() {
+		boneChoice.setMaximumRowCount(VISIBLE_BONES);
+		boneChoice.setToolTipText(chosenBone.name);
+		for (BoneChoice bone : BONES) {
+			boneChoice.addItem(bone);
 		}
-		String typed = requestedBone.getText();
-		clientThread.invokeLater(() -> {
-			long eachBone = choice == BoneChoice.OTHER
-					? findTypedBonePrice(typed)
-					: itemManager.getItemPrice(choice.itemId);
-			SwingUtilities.invokeLater(() -> showGePrice(choice, typed, eachBone));
+		boneChoice.setSelectedItem(chosenBone);
+		boneChoice.addActionListener(e -> {
+			Object selected = boneChoice.getSelectedItem();
+			if (selected instanceof BoneChoice) {
+				chosenBone = (BoneChoice) selected;
+				boneChoice.setToolTipText(chosenBone.name);
+				lookupGe();
+			}
 		});
 	}
 
-	private void showGePrice(BoneChoice choice, String typed, long eachBone) {
-		if (boneChoice.getSelectedItem() != choice) {
+	private void lookupGe() {
+		BoneChoice choice = chosenBone;
+		if (choice == null) {
 			return;
 		}
-		if (choice == BoneChoice.OTHER && !requestedBone.getText().equals(typed)) {
+		clientThread.invokeLater(() -> {
+			long eachBone = choice.itemId > 0
+					? itemManager.getItemPrice(choice.itemId)
+					: findTypedBonePrice(choice.name);
+			SwingUtilities.invokeLater(() -> showGePrice(choice, eachBone));
+		});
+	}
+
+	private void showGePrice(BoneChoice choice, long eachBone) {
+		if (chosenBone != choice) {
 			return;
 		}
 		gePricePerBone = Math.max(0, eachBone);
 		if (gePricePerBone <= 0) {
-			setPricePerBoneText(choice == BoneChoice.OTHER ? "Not found" : "No price");
+			setPricePerBoneText(choice.itemId > 0 ? "No price" : "Not found");
 		} else {
 			setPricePerBoneText(String.format("%,d", gePricePerBone));
 		}
@@ -484,22 +505,18 @@ public class BoneCalcPanel extends JPanel {
 		c.weightx = 1;
 	}
 
-	private enum BoneChoice {
-		DRAGON("Dragon bones", ItemID.DRAGON_BONES),
-		SUPERIOR("Superior dragon bones", ItemID.DRAGON_BONES_SUPERIOR),
-		OTHER("Other", -1);
-
-		private final String label;
+	private static final class BoneChoice {
+		private final String name;
 		private final int itemId;
 
-		BoneChoice(String label, int itemId) {
-			this.label = label;
+		private BoneChoice(String name, int itemId) {
+			this.name = name;
 			this.itemId = itemId;
 		}
 
 		@Override
 		public String toString() {
-			return label;
+			return name;
 		}
 	}
 }

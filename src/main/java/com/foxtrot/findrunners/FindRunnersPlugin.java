@@ -58,14 +58,9 @@ import okhttp3.ResponseBody;
 import javax.inject.Provider;
 
 @Slf4j
-@PluginDescriptor(
-	name = "Find Runners",
-	description = "Friends chat tools for finding runners and tracking bone runs",
-	tags = {"runner", "bones", "friends-chat", "trade"},
-	internalName = "find-runners"
-)
-public class FindRunnersPlugin extends Plugin
-{
+@PluginDescriptor(name = "Find Runners", description = "Friends chat tools for finding runners and tracking bone runs", tags = {
+		"runner", "bones", "friends-chat", "trade" }, internalName = "find-runners")
+public class FindRunnersPlugin extends Plugin {
 	static final String SET_CLIENT = "Set as Client";
 	static final String REMOVE_CLIENT = "Remove as Client";
 	private static final String TRADING_WITH = "Trading with: ";
@@ -125,12 +120,10 @@ public class FindRunnersPlugin extends Plugin
 	private boolean host;
 
 	@Override
-	protected void startUp() throws Exception
-	{
+	protected void startUp() throws Exception {
 		running = true;
 		statsReady = false;
-		executor = Executors.newSingleThreadScheduledExecutor(runnable ->
-		{
+		executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
 			Thread thread = new Thread(runnable, "find-runners");
 			thread.setDaemon(true);
 			return thread;
@@ -139,11 +132,11 @@ public class FindRunnersPlugin extends Plugin
 		defaultLogo = createIcon(64);
 		panel = new FindRunnersPanel(this);
 		navButton = NavigationButton.builder()
-			.tooltip("Find Runners")
-			.icon(createIcon(16))
-			.priority(10)
-			.panel(panel)
-			.build();
+				.tooltip("Find Runners")
+				.icon(createIcon(16))
+				.priority(10)
+				.panel(panel)
+				.build();
 		clientToolbar.addNavigation(navButton);
 
 		menuManager.get().addPlayerMenuItem(SET_CLIENT);
@@ -153,57 +146,48 @@ public class FindRunnersPlugin extends Plugin
 		applyLogo(defaultLogo);
 
 		Filepath dataFile = getPluginDirectory().joinSegment("rundata.json");
-		executor.execute(() ->
-		{
+		executor.execute(() -> {
 			RunnerStats loaded = RunnerStats.load(gson, dataFile);
-			if (!running)
-			{
+			if (!running) {
 				return;
 			}
-			clientThread.invoke(() ->
-			{
+			clientThread.invoke(() -> {
 				stats = loaded;
 				statsReady = true;
 				SwingUtilities.invokeLater(panel::refresh);
 			});
 		});
 
-		executor.scheduleAtFixedRate(() ->
-		{
-			if (!running || stats.currentRun == null || panel == null)
-			{
+		executor.scheduleAtFixedRate(() -> {
+			if (!running || stats.currentRun == null || panel == null) {
 				return;
 			}
 			SwingUtilities.invokeLater(panel.statPanel::refresh);
 		}, 5, 5, TimeUnit.SECONDS);
 
 		logoClient = httpClient.newBuilder()
-			.addInterceptor(chain -> chain.proceed(chain.request().newBuilder()
-				.header("User-Agent", USER_AGENT)
-				.build()))
-			.build();
+				.addInterceptor(chain -> chain.proceed(chain.request().newBuilder()
+						.header("User-Agent", USER_AGENT)
+						.build()))
+				.build();
 		refreshRole();
 	}
 
 	@Override
-	protected void shutDown()
-	{
+	protected void shutDown() {
 		running = false;
 		statsReady = false;
-		if (notifyTask != null)
-		{
+		if (notifyTask != null) {
 			notifyTask.cancel(false);
 			notifyTask = null;
 		}
-		if (executor != null)
-		{
+		if (executor != null) {
 			executor.shutdownNow();
 			executor = null;
 		}
 		menuManager.get().removePlayerMenuItem(SET_CLIENT);
 		menuManager.get().removePlayerMenuItem(REMOVE_CLIENT);
-		if (navButton != null)
-		{
+		if (navButton != null) {
 			clientToolbar.removeNavigation(navButton);
 		}
 		overlayManager.remove(chatOverlay);
@@ -214,129 +198,102 @@ public class FindRunnersPlugin extends Plugin
 		host = false;
 	}
 
-	ItemManager getItemManager()
-	{
+	ItemManager getItemManager() {
 		return itemManager;
 	}
 
-	ClientThread getClientThread()
-	{
+	ClientThread getClientThread() {
 		return clientThread;
 	}
 
-	public String priceText(RunType type)
-	{
+	public String priceText(RunType type) {
 		String value = type == RunType.tick ? config.tickPrice() : config.afkPrice();
-		if (value == null || value.trim().isEmpty())
-		{
+		if (value == null || value.trim().isEmpty()) {
 			return type == RunType.tick ? "15k" : "25k";
 		}
 		return value.trim();
 	}
 
-	public int pricePerInventory(RunType type)
-	{
+	public int pricePerInventory(RunType type) {
 		return parseAmount(priceText(type));
 	}
 
-	public String insuranceText()
-	{
+	public String insuranceText() {
 		String value = config.insurance();
 		return value == null ? "" : value.trim();
 	}
 
-	public void saveRunPrice(String key, String value)
-	{
+	public void saveRunPrice(String key, String value) {
 		configManager.setConfiguration("findrunners", key, value);
 	}
 
-	public RunnerStats getStats()
-	{
+	public RunnerStats getStats() {
 		return stats;
 	}
 
-	public boolean isReady()
-	{
+	public boolean isReady() {
 		return statsReady;
 	}
 
-	public void persistStats()
-	{
-		if (executor == null || !statsReady)
-		{
+	public void persistStats() {
+		if (executor == null || !statsReady) {
 			return;
 		}
 		executor.execute(stats::save);
 	}
 
 	@Provides
-	FindRunnersConfig provideConfig(ConfigManager configManager)
-	{
+	FindRunnersConfig provideConfig(ConfigManager configManager) {
 		return configManager.getConfig(FindRunnersConfig.class);
 	}
 
 	@Subscribe
-	public void onConfigChanged(ConfigChanged event)
-	{
-		if (!event.getGroup().equals("findrunners"))
-		{
+	public void onConfigChanged(ConfigChanged event) {
+		if (!event.getGroup().equals("findrunners")) {
 			return;
 		}
 		refreshLogo();
 		if (FindRunnersConfig.INSURANCE_KEY.equals(event.getKey())
-			|| FindRunnersConfig.AFK_PRICE_KEY.equals(event.getKey())
-			|| FindRunnersConfig.TICK_PRICE_KEY.equals(event.getKey()))
-		{
-			SwingUtilities.invokeLater(() ->
-			{
-				if (panel != null)
-				{
+				|| FindRunnersConfig.AFK_PRICE_KEY.equals(event.getKey())
+				|| FindRunnersConfig.TICK_PRICE_KEY.equals(event.getKey())) {
+			SwingUtilities.invokeLater(() -> {
+				if (panel != null) {
 					panel.reloadRates();
 				}
 			});
 		}
 		Widget chat = client.getWidget(InterfaceID.Chatbox.CHATDISPLAY);
-		if (chat != null)
-		{
+		if (chat != null) {
 			chatOverlay.rebuild(chat.getWidth());
 		}
 	}
 
 	@Subscribe
-	public void onGameStateChanged(GameStateChanged event)
-	{
-		if (event.getGameState() == GameState.LOGGED_IN)
-		{
+	public void onGameStateChanged(GameStateChanged event) {
+		if (event.getGameState() == GameState.LOGGED_IN) {
 			refreshRole();
 		}
 	}
 
 	@Subscribe
-	public void onFriendsChatSync(FriendsChatSync event)
-	{
+	public void onFriendsChatSync(FriendsChatSync event) {
 		refreshRole();
 	}
 
 	@Subscribe
-	public void onMenuOptionClicked(MenuOptionClicked event)
-	{
+	public void onMenuOptionClicked(MenuOptionClicked event) {
 		String option = event.getMenuOption();
-		if (!SET_CLIENT.equals(option) && !REMOVE_CLIENT.equals(option))
-		{
+		if (!SET_CLIENT.equals(option) && !REMOVE_CLIENT.equals(option)) {
 			return;
 		}
 		String target = playerName(event.getMenuTarget());
-		if (SET_CLIENT.equals(option))
-		{
+		if (SET_CLIENT.equals(option)) {
 			configManager.setConfiguration("findrunners", "clientName", target);
 			SwingUtilities.invokeLater(() -> panel.runManager.clientName.setText(target));
-		}
-		else if (target.equalsIgnoreCase(config.clientName()))
-		{
+		} else if (target.equalsIgnoreCase(config.clientName())) {
 			configManager.setConfiguration("findrunners", "clientName", "");
 			SwingUtilities.invokeLater(() -> panel.runManager.clientName.setText(""));
-			if (stats.currentRun != null && stats.currentRun.client.equalsIgnoreCase(Text.standardize(target)))
-			{
+			if (stats.currentRun != null && stats.currentRun.client.equalsIgnoreCase(Text.standardize(target))) {
 				stats.endRun();
 				persistStats();
 				SwingUtilities.invokeLater(panel::refresh);
@@ -345,28 +302,22 @@ public class FindRunnersPlugin extends Plugin
 	}
 
 	@Subscribe
-	public void onClientTick(ClientTick tick)
-	{
-		if (!config.offerAllEnabled() || client.getGameState() != GameState.LOGGED_IN || client.isMenuOpen())
-		{
+	public void onClientTick(ClientTick tick) {
+		if (!config.offerAllEnabled() || client.getGameState() != GameState.LOGGED_IN || client.isMenuOpen()) {
 			return;
 		}
 
 		MenuEntry[] entries = client.getMenuEntries();
-		for (MenuEntry entry : entries)
-		{
+		for (MenuEntry entry : entries) {
 			String option = Text.removeTags(entry.getOption()).toLowerCase();
-			if (!option.equals("offer-all"))
-			{
+			if (!option.equals("offer-all")) {
 				continue;
 			}
 			String target = Text.removeTags(entry.getTarget()).toLowerCase();
-			for (MenuEntry other : entries)
-			{
+			for (MenuEntry other : entries) {
 				String otherOption = Text.removeTags(other.getOption()).toLowerCase();
 				String otherTarget = Text.removeTags(other.getTarget()).toLowerCase();
-				if (otherOption.equals("offer") && otherTarget.equals(target))
-				{
+				if (otherOption.equals("offer") && otherTarget.equals(target)) {
 					entry.setForceLeftClick(true);
 					break;
 				}
@@ -375,142 +326,142 @@ public class FindRunnersPlugin extends Plugin
 	}
 
 	@Subscribe
-	public void onChatMessage(ChatMessage message)
-	{
-		if (message.getType() == ChatMessageType.FRIENDSCHAT && inConfiguredChat())
-		{
+	public void onChatMessage(ChatMessage message) {
+		if (message.getType() == ChatMessageType.FRIENDSCHAT && inConfiguredChat()) {
 			handleFriendsChat(message);
 		}
-		if (message.getMessage() != null && message.getMessage().equalsIgnoreCase("accepted trade."))
-		{
+		if (message.getMessage() != null && message.getMessage().equalsIgnoreCase("accepted trade.")) {
 			recordAcceptedTrade();
 		}
-		if (config.filterTradeEnabled() && message.getType() == ChatMessageType.TRADE)
-		{
+		if (config.filterTradeEnabled() && message.getType() == ChatMessageType.TRADE) {
 			removeTradeLine(message);
 		}
-		if (config.spamTrade() && message.getType() == ChatMessageType.TRADEREQ && !repeatingTrade)
-		{
+		if (config.spamTrade() && message.getType() == ChatMessageType.TRADEREQ && !repeatingTrade) {
 			repeatingTrade = true;
-			try
-			{
-				for (int i = 0; i < 7; i++)
-				{
-					client.addChatMessage(message.getType(), message.getName(), message.getMessage(), message.getSender());
+			try {
+				for (int i = 0; i < 7; i++) {
+					client.addChatMessage(message.getType(), message.getName(), message.getMessage(),
+							message.getSender());
 				}
-			}
-			finally
-			{
+			} finally {
 				repeatingTrade = false;
 			}
 		}
 	}
 
-	private void handleFriendsChat(ChatMessage message)
-	{
+	private void handleFriendsChat(ChatMessage message) {
 		String text = message.getMessage() == null ? "" : message.getMessage();
 		Widget chat = client.getWidget(InterfaceID.Chatbox.CHATDISPLAY);
 		int width = chat == null ? 300 : chat.getWidth();
 		chatOverlay.addLine(Text.removeTags(message.getName()), Text.removeTags(text), width);
 
 		String lower = text.toLowerCase();
-		if (lower.startsWith("!bones "))
-		{
+		if (lower.startsWith("!bones ")) {
 			replyBones(message, lower.substring("!bones ".length()).trim());
 		}
-		if (text.trim().equalsIgnoreCase("@runner") && config.enablePing() && runner)
-		{
+		if (lower.startsWith("!offer ")) {
+			replyOffer(message, lower.substring("!offer ".length()).trim());
+		}
+		if (text.trim().equalsIgnoreCase("@runner") && config.enablePing() && runner) {
 			FriendsChatMember sender = member(message.getName());
-			if (sender != null && sender.getRank() != null && sender.getRank() != FriendsChatRank.UNRANKED)
-			{
+			if (sender != null && sender.getRank() != null && sender.getRank() != FriendsChatRank.UNRANKED) {
 				flash("Runner requested");
 			}
 		}
 	}
 
-	private void replyBones(ChatMessage message, String args)
-	{
+	private void replyBones(ChatMessage message, String args) {
 		String[] parts = args.split("\\s+");
-		if (parts.length < 2)
-		{
+		if (parts.length < 2) {
 			reply(message, "Use !bones afk 1000 or !bones tick 1000");
 			return;
 		}
 		RunType runType;
-		if (parts[0].equals("afk"))
-		{
+		if (parts[0].equals("afk")) {
 			runType = RunType.afk;
-		}
-		else if (parts[0].equals("tick"))
-		{
+		} else if (parts[0].equals("tick")) {
 			runType = RunType.tick;
-		}
-		else
-		{
+		} else {
 			reply(message, "Unknown run type. Use afk or tick.");
 			return;
 		}
 		int rate;
-		try
-		{
+		try {
 			rate = pricePerInventory(runType);
-		}
-		catch (NumberFormatException ex)
-		{
+		} catch (NumberFormatException ex) {
 			reply(message, "Set a " + parts[0] + " price above the bone calculator.");
 			return;
 		}
-		if (rate <= 0)
-		{
+		if (rate <= 0) {
 			reply(message, "Set a " + parts[0] + " price above the bone calculator.");
 			return;
 		}
 		int qty;
-		try
-		{
+		try {
 			qty = parseAmount(parts[1]);
-		}
-		catch (NumberFormatException ex)
-		{
+		} catch (NumberFormatException ex) {
 			reply(message, "Bone amount must be a number.");
 			return;
 		}
-		if (qty <= 0)
-		{
+		if (qty <= 0) {
 			reply(message, "Bone amount must be greater than 0.");
 			return;
 		}
 		int runs = BoneCalcPanel.countInventoryRuns(qty);
 		long price = (long) runs * rate;
-		reply(message, parts[0] + " running " + new DecimalFormat("#,###").format(qty) + " bones would be " + formatGp(price) + " gp");
+		reply(message, parts[0] + " running " + new DecimalFormat("#,###").format(qty) + " bones would be "
+				+ formatGp(price) + " gp");
 	}
 
-	private void recordAcceptedTrade()
-	{
-		if (!config.enableStats() || !statsReady || stats.currentRun == null)
-		{
+	private void replyOffer(ChatMessage message, String args) {
+		String kind = args.isEmpty() ? "" : args.split("\\s+")[0];
+		RunType runType;
+		if (kind.equals("afk")) {
+			runType = RunType.afk;
+		} else if (kind.equals("tick")) {
+			runType = RunType.tick;
+		} else {
+			reply(message, "Use !offer afk or !offer tick");
+			return;
+		}
+		int rate;
+		try {
+			rate = pricePerInventory(runType);
+		} catch (NumberFormatException ex) {
+			reply(message, "Set a " + kind + " price above the bone calculator.");
+			return;
+		}
+		if (rate <= 0) {
+			reply(message, "Set a " + kind + " price above the bone calculator.");
+			return;
+		}
+		String cover = insuranceText();
+		if (cover.isEmpty()) {
+			reply(message, "Set an insurance amount above the bone calculator.");
+			return;
+		}
+		reply(message, "I can run " + priceText(runType) + "/inv, " + cover + " insurance");
+	}
+
+	private void recordAcceptedTrade() {
+		if (!config.enableStats() || !statsReady || stats.currentRun == null) {
 			return;
 		}
 		String expected = Text.standardize(config.clientName());
 		String partner = tradingPartner();
-		if (expected.isEmpty() || partner == null || !partner.equalsIgnoreCase(expected))
-		{
+		if (expected.isEmpty() || partner == null || !partner.equalsIgnoreCase(expected)) {
 			return;
 		}
 		ItemContainer offer = client.getItemContainer(InventoryID.TRADE);
-		if (offer == null)
-		{
+		if (offer == null) {
 			return;
 		}
-		for (Item item : offer.getItems())
-		{
-			if (item.getId() <= 0 || item.getQuantity() <= 0)
-			{
+		for (Item item : offer.getItems()) {
+			if (item.getId() <= 0 || item.getQuantity() <= 0) {
 				continue;
 			}
 			String name = itemManager.getItemComposition(item.getId()).getName();
-			if (name != null && name.toLowerCase().contains("bones"))
-			{
+			if (name != null && name.toLowerCase().contains("bones")) {
 				stats.addTrip(partner, name, item.getQuantity());
 			}
 		}
@@ -518,44 +469,34 @@ public class FindRunnersPlugin extends Plugin
 		SwingUtilities.invokeLater(panel::refresh);
 	}
 
-	private String tradingPartner()
-	{
+	private String tradingPartner() {
 		Widget title = client.getWidget(InterfaceID.Trademain.TITLE);
-		if (title == null || title.getText() == null || !title.getText().startsWith(TRADING_WITH))
-		{
+		if (title == null || title.getText() == null || !title.getText().startsWith(TRADING_WITH)) {
 			return null;
 		}
 		return Text.standardize(Text.removeTags(title.getText().substring(TRADING_WITH.length())));
 	}
 
-	private void removeTradeLine(ChatMessage message)
-	{
+	private void removeTradeLine(ChatMessage message) {
 		ChatLineBuffer buffer = client.getChatLineMap().get(message.getType().getType());
-		if (buffer != null && message.getMessageNode() != null)
-		{
+		if (buffer != null && message.getMessageNode() != null) {
 			buffer.removeMessageNode(message.getMessageNode());
 		}
 	}
 
-	private void refreshRole()
-	{
+	private void refreshRole() {
 		runner = false;
 		host = false;
-		if (!inConfiguredChat())
-		{
+		if (!inConfiguredChat()) {
 			logoOverlay.setLogo(defaultLogo, false);
 			return;
 		}
 		Player local = client.getLocalPlayer();
 		FriendsChatMember member = local == null ? null : member(local.getName());
-		if (member != null && member.getRank() != null && member.getRank() != FriendsChatRank.UNRANKED)
-		{
-			if (member.getRank() == FriendsChatRank.FRIEND)
-			{
+		if (member != null && member.getRank() != null && member.getRank() != FriendsChatRank.UNRANKED) {
+			if (member.getRank() == FriendsChatRank.FRIEND) {
 				host = true;
-			}
-			else
-			{
+			} else {
 				runner = true;
 			}
 		}
@@ -563,35 +504,28 @@ public class FindRunnersPlugin extends Plugin
 		refreshLogo();
 	}
 
-	private void refreshLogo()
-	{
+	private void refreshLogo() {
 		String url = config.logoUrl() == null ? "" : config.logoUrl().trim();
-		if (logoClient == null || (!url.startsWith("http://") && !url.startsWith("https://")))
-		{
+		if (logoClient == null || (!url.startsWith("http://") && !url.startsWith("https://"))) {
 			applyLogo(defaultLogo);
 			return;
 		}
 		Request request = new Request.Builder()
-			.url(url)
-			.header("User-Agent", USER_AGENT)
-			.build();
-		logoClient.newCall(request).enqueue(new Callback()
-		{
+				.url(url)
+				.header("User-Agent", USER_AGENT)
+				.build();
+		logoClient.newCall(request).enqueue(new Callback() {
 			@Override
-			public void onFailure(Call call, IOException e)
-			{
+			public void onFailure(Call call, IOException e) {
 				log.debug("Logo download failed", e);
 				clientThread.invoke(() -> applyLogo(defaultLogo));
 			}
 
 			@Override
-			public void onResponse(Call call, Response response) throws IOException
-			{
-				try (ResponseBody body = response.body())
-				{
+			public void onResponse(Call call, Response response) throws IOException {
+				try (ResponseBody body = response.body()) {
 					BufferedImage image = null;
-					if (response.isSuccessful() && body != null)
-					{
+					if (response.isSuccessful() && body != null) {
 						image = javax.imageio.ImageIO.read(body.byteStream());
 					}
 					BufferedImage chosen = image == null ? defaultLogo : image;
@@ -601,34 +535,26 @@ public class FindRunnersPlugin extends Plugin
 		});
 	}
 
-	private void applyLogo(BufferedImage image)
-	{
-		if (!running)
-		{
+	private void applyLogo(BufferedImage image) {
+		if (!running) {
 			return;
 		}
 		BufferedImage scaled = scale(image, config.logoScale());
 		logoOverlay.setLogo(scaled, runner || host);
 	}
 
-	private void flash(String text)
-	{
-		if (notifyTask != null)
-		{
+	private void flash(String text) {
+		if (notifyTask != null) {
 			notifyTask.cancel(false);
 		}
 		notificationOverlay.show(text);
 		overlayManager.add(notificationOverlay);
-		final int[] remaining = {30};
-		notifyTask = executor.scheduleAtFixedRate(() ->
-		{
+		final int[] remaining = { 30 };
+		notifyTask = executor.scheduleAtFixedRate(() -> {
 			remaining[0]--;
-			clientThread.invoke(() ->
-			{
-				if (!running || remaining[0] <= 0)
-				{
-					if (notifyTask != null)
-					{
+			clientThread.invoke(() -> {
+				if (!running || remaining[0] <= 0) {
+					if (notifyTask != null) {
 						notifyTask.cancel(false);
 					}
 					overlayManager.remove(notificationOverlay);
@@ -640,96 +566,74 @@ public class FindRunnersPlugin extends Plugin
 		}, 1, 1, TimeUnit.SECONDS);
 	}
 
-	private boolean inConfiguredChat()
-	{
-		if (config.ccName() == null || config.ccName().trim().isEmpty())
-		{
+	private boolean inConfiguredChat() {
+		if (config.ccName() == null || config.ccName().trim().isEmpty()) {
 			return false;
 		}
 		FriendsChatManager manager = client.getFriendsChatManager();
-		if (manager == null || manager.getOwner() == null)
-		{
+		if (manager == null || manager.getOwner() == null) {
 			return false;
 		}
 		return Text.standardize(manager.getOwner()).equalsIgnoreCase(Text.standardize(config.ccName()));
 	}
 
-	private FriendsChatMember member(String name)
-	{
+	private FriendsChatMember member(String name) {
 		FriendsChatManager manager = client.getFriendsChatManager();
-		if (manager == null || name == null)
-		{
+		if (manager == null || name == null) {
 			return null;
 		}
 		return manager.findByName(Text.removeTags(name));
 	}
 
-	private void reply(ChatMessage message, String text)
-	{
+	private void reply(ChatMessage message, String text) {
 		client.addChatMessage(message.getType(), "", text, null);
 	}
 
-	private static String playerName(String target)
-	{
+	private static String playerName(String target) {
 		String cleaned = Text.removeTags(target == null ? "" : target).trim();
 		int level = cleaned.toLowerCase().indexOf("(level");
-		if (level >= 0)
-		{
+		if (level >= 0) {
 			cleaned = cleaned.substring(0, level).trim();
 		}
 		return cleaned;
 	}
 
-	public static int parseAmount(String raw)
-	{
+	public static int parseAmount(String raw) {
 		String value = raw.replace(",", "").replace(" ", "").trim().toLowerCase();
-		if (value.isEmpty())
-		{
+		if (value.isEmpty()) {
 			return 0;
 		}
 		double multiplier = 1;
 		char suffix = value.charAt(value.length() - 1);
-		if (suffix == 'k' || suffix == 'm' || suffix == 'b')
-		{
+		if (suffix == 'k' || suffix == 'm' || suffix == 'b') {
 			value = value.substring(0, value.length() - 1);
-			if (suffix == 'k')
-			{
+			if (suffix == 'k') {
 				multiplier = 1_000;
-			}
-			else if (suffix == 'm')
-			{
+			} else if (suffix == 'm') {
 				multiplier = 1_000_000;
-			}
-			else
-			{
+			} else {
 				multiplier = 1_000_000_000d;
 			}
 		}
 		return (int) Math.round(Double.parseDouble(value) * multiplier);
 	}
 
-	public static String formatGp(long number)
-	{
+	public static String formatGp(long number) {
 		long absolute = Math.abs(number);
-		if (absolute >= 1_000_000_000L)
-		{
+		if (absolute >= 1_000_000_000L) {
 			return String.format("%.2fB", number / 1_000_000_000d);
 		}
-		if (absolute >= 1_000_000L)
-		{
+		if (absolute >= 1_000_000L) {
 			return String.format("%.2fM", number / 1_000_000d);
 		}
-		if (absolute >= 10_000L)
-		{
+		if (absolute >= 10_000L) {
 			return String.format("%.1fK", number / 1_000d);
 		}
 		return new DecimalFormat("#,###").format(number);
 	}
 
-	public static String formatTime(long seconds)
-	{
-		if (seconds < 0)
-		{
+	public static String formatTime(long seconds) {
+		if (seconds < 0) {
 			seconds = 0;
 		}
 		long hour = seconds / 3600;
@@ -738,8 +642,7 @@ public class FindRunnersPlugin extends Plugin
 		return String.format("%02d:%02d:%02d", hour, minute, second);
 	}
 
-	private static BufferedImage scale(BufferedImage image, int scale)
-	{
+	private static BufferedImage scale(BufferedImage image, int scale) {
 		int safeScale = Math.max(1, Math.min(scale, 20));
 		int size = Math.max(16, Math.round(60f * safeScale / 10f));
 		Image scaled = image.getScaledInstance(size, size, Image.SCALE_SMOOTH);
@@ -750,8 +653,7 @@ public class FindRunnersPlugin extends Plugin
 		return output;
 	}
 
-	private static BufferedImage createIcon(int size)
-	{
+	private static BufferedImage createIcon(int size) {
 		BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D graphics = image.createGraphics();
 		graphics.setColor(new Color(196, 149, 74));
